@@ -83,3 +83,22 @@ Roland's demo recordings and compared band by band, both on average and frame by
 
 Known residual: Thumbtacker's filter sweep starts falling sooner on hardware than in the emulation.
 Dry single-note recordings (no delay) from a real unit would pin down envelope timing further.
+
+## Calibration round 2 (14 factory patches)
+
+New hardware reference pairs: A-21 Snoop Up Jump, B-28 Muteboy, B-32 Synth Soaker, A-38 Mr Gone Bass,
+B-40 DA Lead 2, A-89 Overlook, C-89 SE-02 Kick 2, C-95 The Kicker (C-35 Infected excluded: demo is
+too heavily processed to transcribe reliably).
+
+* **Absolute cutoff anchor.** The Kicker plays the filter's self-oscillation only (oscillators off,
+  emphasis full, no keytrack). The hardware ping starts near 500 Hz and settles at ~61 Hz, so
+  cutoff knob 67/255 is ~60 Hz. Round 1's 200 Hz base was far too high; the new mapping is 8 Hz at 0
+  spanning 11.3 octaves, with a much deeper contour (13.5 oct at full).
+* **Brightness comes from drive, not from cutoff.** With the lower cutoff, the other patches only
+  match when the mixer (x3) and VCA (x6) stages saturate hard - consistent with users describing the
+  SE-02 as "hot" and "gritty" next to a Model D.
+* **Decay curve refit.** Decay 23 ~ 60 ms (kick ping), decay 120 ~ 230 ms (Thumbtacker's sweep),
+  14 s at max.
+* **Emphasis** raised to 5.6 so self-oscillation is strong and stable at the kick's level.
+* Result: 4.04 dB mean band error over 14 pairs (round-1 code scored 6.9 on the same set).
+  Remaining outliers: C-89 / C-95 top octaves (demo has extra click/air), A-84 above 10 kHz.

@@ -42,7 +42,7 @@ int main (int argc, char** argv)
             { "CAL_CUTOFF_MIN", &c.cutoffMinHz }, { "CAL_CUTOFF_BASE", &c.cutoffBaseHz }, { "CAL_SPAN", &c.cutoffSpanOct },
             { "CAL_CONTOUR", &c.contourOct }, { "CAL_KEYREF", &c.keytrackRef }, { "CAL_EMPH", &c.emphMax },
             { "CAL_BASSCOMP", &c.bassComp }, { "CAL_HPF", &c.outHpfHz }, { "CAL_DRIVE", &c.mixDrive },
-            { "CAL_DECAY", &c.decayScale }, { "CAL_ATTACK", &c.attackScale } };
+            { "CAL_DECAY", &c.decayScale }, { "CAL_VCA", &c.vcaDrive }, { "CAL_ATTACK", &c.attackScale } };
         for (auto& x : t) if (const char* v = std::getenv (x.n)) *x.v = (float) std::atof (v);
     }
     Engine e;

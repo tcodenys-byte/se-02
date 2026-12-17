@@ -14,9 +14,11 @@ namespace se02
 static const float kAttackNodes[][2] = {
     { 0.00f, 0.0010f }, { 0.08f, 0.010f }, { 0.20f, 0.050f }, { 0.40f, 0.50f },
     { 0.60f, 1.00f }, { 0.80f, 5.0f }, { 1.00f, 14.0f } };
+// Decay/release: fitted to hardware demos (Kicker ping: setting 23 ~ 60 ms; Thumbtacker sweep:
+// setting 120 ~ 230 ms) while keeping SOS's ~14 s at maximum.
 static const float kDecayNodes[][2] = {
-    { 0.00f, 0.0040f }, { 0.08f, 0.012f }, { 0.20f, 0.050f }, { 0.40f, 0.50f },
-    { 0.60f, 1.00f }, { 0.80f, 5.0f }, { 1.00f, 14.0f } };
+    { 0.00f, 0.040f }, { 0.09f, 0.062f }, { 0.20f, 0.110f }, { 0.47f, 0.230f },
+    { 0.60f, 0.50f }, { 0.80f, 2.5f }, { 1.00f, 14.0f } };
 static const LogCurve kAttackCurve { kAttackNodes, 7 };
 static const LogCurve kDecayCurve { kDecayNodes, 7 };
 
@@ -612,8 +614,9 @@ void Engine::process (float* out, int numSamples)
             const float filt = y4 * (1.0f + calib().bassComp * k);
 
             // ---- VCA (Model D derived, dual gain stage, gentle overdrive)
-            float vca = filt * aEnv * 1.15f;
-            vca = fastTanh (vca + 0.06f * vca * vca) * 0.95f;
+            const float vd = calib().vcaDrive;
+            float vca = filt * aEnv * 1.15f * vd;
+            vca = fastTanh (vca + 0.06f * vca * vca) * 0.95f / (0.5f + 0.5f * vd);
             vcaPrev = vca;
             osTmp[j] = vca;
         }

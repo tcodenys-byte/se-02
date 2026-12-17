@@ -18,18 +18,20 @@ namespace se02
 // Calibration constants (tuned against hardware recordings, see docs/RESEARCH.md)
 struct Calib
 {
-    // Fitted against 7 factory patches vs. their hardware demo recordings (Dec 2026):
-    // mean band error 11.6 dB (first guess) -> 4.8 dB, kept within physically plausible values.
+    // Round 2 (Dec 2026): fitted against 14 factory patches vs. their hardware demo recordings,
+    // with the absolute cutoff anchored by "The Kicker" (filter self-oscillation ping, knob 67
+    // ~ 60 Hz, sweeping from ~500 Hz). Mean band error 9.4 dB (first guess) -> 4.0 dB.
     float cutoffMinHz = 50.0f;     // floor of cutoff / self-oscillation (SOS)
-    float cutoffBaseHz = 200.0f;   // cutoff at knob 0 at the keytrack reference note
-    float cutoffSpanOct = 7.5f;    // reaches ~20 kHz at about 9 on the knob
-    float contourOct = 6.5f;       // envelope depth at CONTOUR 10 (hotter than a Model D's 4)
-    float keytrackRef = 36.0f;
-    float emphMax = 4.4f;          // ladder feedback at EMPHASIS 10
-    float bassComp = 0.25f;        // partial passband compensation (1 + bassComp * k)
+    float cutoffBaseHz = 8.0f;     // cutoff at knob 0 at the keytrack reference note
+    float cutoffSpanOct = 11.3f;   // 8 Hz .. ~20 kHz over the knob
+    float contourOct = 13.5f;      // envelope depth at CONTOUR 10
+    float keytrackRef = 24.0f;
+    float emphMax = 5.6f;          // ladder feedback at EMPHASIS 10 (strong, clean SOS)
+    float bassComp = 0.8f;         // passband compensation (1 + bassComp * k)
     float outHpfHz = 35.0f;        // output coupling (2 x 1st order)
-    float mixDrive = 0.80f;
-    float decayScale = 0.5f;       // envelopes run faster than the panel legend suggests
+    float mixDrive = 3.0f;         // mixer into the filter: the SE-02 is driven hard
+    float vcaDrive = 6.0f;         // post-filter (VCA) overdrive amount
+    float decayScale = 1.0f;       // decay/release curve itself is fitted (see Engine.cpp)
     float attackScale = 1.0f;
 };
 Calib& calib();
