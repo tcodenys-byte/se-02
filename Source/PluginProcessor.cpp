@@ -586,10 +586,37 @@ juce::File SE02Processor::userFolder (int bank) const
     return rootFolder().getChildFile (names[juce::jlimit (0, NumBanks - 1, bank)]);
 }
 
+int SE02Processor::hardwareSlot (const juce::File& f)
+{
+    // hardware backup names: SE02_PATCH<n>.PRM (also tolerates "SE02 PATCH 12", "patch012")
+    auto nm = f.getFileNameWithoutExtension().toUpperCase().removeCharacters (" _-");
+    const int at = nm.lastIndexOf ("PATCH");
+    if (at < 0) return -1;
+    auto digits = nm.substring (at + 5);
+    if (digits.isEmpty() || ! digits.containsOnly ("0123456789")) return -1;
+    return digits.getIntValue();
+}
+
+void SE02Processor::sortPatchFiles (juce::Array<juce::File>& files)
+{
+    std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b) {
+        const int sa = hardwareSlot (a), sb = hardwareSlot (b);
+        if (sa >= 0 || sb >= 0)
+        {
+            if (sa < 0) return false;
+            if (sb < 0) return true;
+            if (sa != sb) return sa < sb;
+        }
+        return a.getFileName().compareNatural (b.getFileName()) < 0;
+    });
+}
+
 void SE02Processor::rescanBanks()
 {
     for (auto& b : banks) b.clear();
-    for (int i = 0; i < BinaryData::namedResourceListSize; ++i)
+    // Bank A uses the built-in factory set only when its folder holds no .PRM files
+    const bool bankAHasFiles = ! userFolder (BankA).findChildFiles (juce::File::findFiles, false, "*.PRM;*.prm").isEmpty();
+    for (int i = 0; i < BinaryData::namedResourceListSize && ! bankAHasFiles; ++i)
     {
         juce::String fn = BinaryData::originalFilenames[i];
         if (! fn.endsWithIgnoreCase (".PRM")) continue;
@@ -609,7 +636,7 @@ void SE02Processor::rescanBanks()
         auto dir = userFolder (b);
         dir.createDirectory();
         auto files = dir.findChildFiles (juce::File::findFiles, false, "*.PRM;*.prm");
-        files.sort();
+        sortPatchFiles (files);
         for (auto& f : files)
         {
             PatchRef r;
@@ -657,7 +684,7 @@ bool SE02Processor::loadPrmText (const juce::String& text, const juce::String& f
 bool SE02Processor::loadPrmFile (const juce::File& f)
 {
     const bool ok = loadPrmText (f.loadFileAsString(), f.getFileNameWithoutExtension());
-    if (ok) lastLoadedFile = f;
+    if (ok) { lastLoadedFile = f; lastFactoryIndex = -1; }
     return ok;
 }
 
@@ -680,6 +707,7 @@ bool SE02Processor::selectPatch (int bank, int number)
     const auto& r = list.getReference (number - 1);
     const bool ok = r.embedded.isNotEmpty() ? loadPrmText (r.embedded, r.name) : loadPrmFile (r.file);
     if (ok && r.embedded.isNotEmpty()) lastLoadedFile = juce::File();
+    if (ok) lastFactoryIndex = -1;
     if (ok) { currentBank = bank; currentPatchNumber = number; }
     return ok;
 }

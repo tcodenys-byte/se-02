@@ -53,6 +53,9 @@ public:
     struct PatchRef { juce::String name; juce::File file; juce::String embedded; };
 
     void rescanBanks();
+    // Patch files in hardware order: SE02_PATCH<n>.PRM by n, then the rest in natural name order
+    static void sortPatchFiles (juce::Array<juce::File>& files);
+    static int hardwareSlot (const juce::File& f);
     const juce::Array<PatchRef>& bankList (int b) const { return banks[(size_t) juce::jlimit (0, NumBanks - 1, b)]; }
     int currentBank = BankA, currentPatchNumber = 1; // 1-based like the hardware
     bool manualMode = false;
@@ -60,6 +63,7 @@ public:
     bool loadPrmFile (const juce::File&);
     bool loadFromBrowser (const juce::File&);   // keeps bank/number in sync when the file is in a bank folder
     juce::File lastLoadedFile;
+    int lastFactoryIndex = -1;   // built-in patch loaded from the browser
     bool loadPrmText (const juce::String& text, const juce::String& fallbackName);
     bool savePrmFile (const juce::File&, const juce::String& name);
     bool writeUserSlot (int slot, const juce::String& name); // Patch Write to USER-slot

@@ -1588,6 +1588,17 @@ void PanelComponent::timerCallback()
         auto st = [&] (int i) { return stepKey (i); };
         auto setMode = [&] (int m) { proc.mode = m; modeChanged(); };
 
+        {
+            juce::Array<juce::File> fl;
+            auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory);
+            for (int i = 128; i >= 1; --i) fl.add (dir.getChildFile ("SE02_PATCH" + juce::String (i) + ".PRM"));
+            fl.add (dir.getChildFile ("My Bass.PRM"));
+            SE02Processor::sortPatchFiles (fl);
+            check (fl[18].getFileName() == "SE02_PATCH19.PRM" && fl[39].getFileName() == "SE02_PATCH40.PRM"
+                   && fl[127].getFileName() == "SE02_PATCH128.PRM" && fl[128].getFileName() == "My Bass.PRM",
+                   "hardware backup files sort by patch number (slot 19 = PATCH19, 40 = PATCH40)");
+            check (SE02Processor::hardwareSlot (dir.getChildFile ("SE02_PATCH019.PRM")) == 19, "slot parsed from file name");
+        }
         setMode (0);
         proc.setRaw (P_COM_OCT, 0); proc.setRaw (P_COM_TRNS, 0); proc.setRaw (P_COM_TRNS_SW, 0);
         tap (K_F4); check (proc.getRaw (P_COM_OCT) == 1, "OCT+ tap -> +1");

@@ -4,6 +4,7 @@
 #include <JuceHeader.h>
 #include "../PluginProcessor.h"
 #include "Controls.h"
+#include "BinaryData.h"
 
 class PresetBrowser : public juce::Component, private juce::Timer
 {
@@ -227,21 +228,30 @@ private:
             const auto& f = folders[selectedFolder];
             if (f.factory)
             {
-                const auto& list = proc.bankList (SE02Processor::BankA);
-                for (int i = 0; i < list.size(); ++i)
-                    if (list[i].embedded.isNotEmpty()) all.add ({ list[i].name, {}, i, (int) all.size() + 1 });
+                for (int i = 0; i < BinaryData::namedResourceListSize; ++i)
+                {
+                    int size = 0;
+                    if (! juce::String (BinaryData::originalFilenames[i]).endsWithIgnoreCase (".PRM")) continue;
+                    if (auto* data = BinaryData::getNamedResource (BinaryData::namedResourceList[i], size))
+                    {
+                        se02::Patch p;
+                        se02::parsePrm (juce::String::fromUTF8 (data, size).toStdString(), p);
+                        all.add ({ juce::String (p.name), {}, i, (int) all.size() + 1 });
+                    }
+                }
             }
             else
             {
                 auto files = f.dir.findChildFiles (juce::File::findFiles, false, "*.PRM;*.prm");
-                files.sort();
+                SE02Processor::sortPatchFiles (files);
                 for (auto& file : files)
                 {
                     se02::Patch p;
                     juce::String nm = file.getFileNameWithoutExtension();
                     if (file.getSize() < 8192 && se02::parsePrm (file.loadFileAsString().toStdString(), p) && ! p.name.empty())
                         nm = juce::String (p.name);
-                    all.add ({ nm, file, -1, (int) all.size() + 1 });
+                    const int slot = SE02Processor::hardwareSlot (file);
+                    all.add ({ nm, file, -1, slot > 0 ? slot : (int) all.size() + 1 });
                 }
             }
         }
@@ -266,11 +276,7 @@ private:
     bool isCurrent (const Item& it) const
     {
         if (it.factoryIndex >= 0)
-        {
-            const auto& list = proc.bankList (SE02Processor::BankA);
-            return proc.currentBank == SE02Processor::BankA && it.factoryIndex == proc.currentPatchNumber - 1
-                   && it.factoryIndex < list.size() && list[it.factoryIndex].embedded.isNotEmpty();
-        }
+            return proc.lastLoadedFile == juce::File() && proc.lastFactoryIndex == it.factoryIndex;
         return it.file == proc.lastLoadedFile;
     }
 
@@ -284,7 +290,16 @@ private:
     {
         if (i < 0 || i >= visible.size()) return;
         const auto& it = visible.getReference (i);
-        if (it.factoryIndex >= 0) proc.selectPatch (SE02Processor::BankA, it.factoryIndex + 1);
+        if (it.factoryIndex >= 0)
+        {
+            int size = 0;
+            if (auto* data = BinaryData::getNamedResource (BinaryData::namedResourceList[it.factoryIndex], size))
+            {
+                proc.loadPrmText (juce::String::fromUTF8 (data, size), it.name);
+                proc.lastLoadedFile = juce::File();
+                proc.lastFactoryIndex = it.factoryIndex;
+            }
+        }
         else proc.loadFromBrowser (it.file);
         // keep the selection visible
         const int row = i / cols;

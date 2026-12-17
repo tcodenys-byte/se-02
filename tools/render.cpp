@@ -100,6 +100,23 @@ int main (int argc, char** argv)
         for (int i = 0; i <= 255; i += 1) { e.setParam (P_FLT_CUTOFF, (float) i); run (0.02); }
         e.noteOff (60); run (0.3);
     }
+    else if (mode == "list")
+    {
+        // stdin lines: onset_seconds duration_seconds midi_note
+        struct Ev { double t, d; int n; };
+        std::vector<Ev> evs; double t, d; int nn;
+        while (std::scanf ("%lf %lf %d", &t, &d, &nn) == 3) evs.push_back ({ t, d, nn });
+        double now = 0; size_t i = 0;
+        std::vector<std::pair<double,int>> offs;
+        const double end = evs.empty() ? 1.0 : evs.back().t + evs.back().d + 1.5;
+        const double blk = 64.0 / sr;
+        while (now < end)
+        {
+            while (i < evs.size() && evs[i].t <= now) { e.noteOn (evs[i].n, 0.9f); offs.push_back ({ evs[i].t + evs[i].d, evs[i].n }); ++i; }
+            for (auto it = offs.begin(); it != offs.end();) { if (it->first <= now) { e.noteOff (it->second); it = offs.erase (it); } else ++it; }
+            run (blk); now += blk;
+        }
+    }
     else if (mode == "env")
     {
         e.noteOn (48, 1.0f); run (1.0); e.noteOff (48); run (1.0);
