@@ -21,11 +21,12 @@ struct Calib
     // Round 2 (Dec 2026): fitted against 14 factory patches vs. their hardware demo recordings,
     // with the absolute cutoff anchored by "The Kicker" (filter self-oscillation ping, knob 67
     // ~ 60 Hz, sweeping from ~500 Hz). Mean band error 9.4 dB (first guess) -> 4.0 dB.
+    // Round 3: 23 pairs, 3.50 dB (cutoff base nudged to keep the kick ping at ~70 Hz).
     float cutoffMinHz = 50.0f;     // floor of cutoff / self-oscillation (SOS)
-    float cutoffBaseHz = 8.0f;     // cutoff at knob 0 at the keytrack reference note
-    float cutoffSpanOct = 11.3f;   // 8 Hz .. ~20 kHz over the knob
-    float contourOct = 13.5f;      // envelope depth at CONTOUR 10
-    float keytrackRef = 24.0f;
+    float cutoffBaseHz = 7.0f;     // cutoff at knob 0 at the keytrack reference note
+    float cutoffSpanOct = 12.8f;   // octaves over the full knob (upper end is past audio; mid-knob is bright)
+    float contourOct = 10.5f;      // envelope depth at CONTOUR 10
+    float keytrackRef = 12.0f;
     float emphMax = 5.6f;          // ladder feedback at EMPHASIS 10 (strong, clean SOS)
     float bassComp = 0.8f;         // passband compensation (1 + bassComp * k)
     float outHpfHz = 35.0f;        // output coupling (2 x 1st order)

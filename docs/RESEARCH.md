@@ -102,3 +102,15 @@ too heavily processed to transcribe reliably).
 * **Emphasis** raised to 5.6 so self-oscillation is strong and stable at the kick's level.
 * Result: 4.04 dB mean band error over 14 pairs (round-1 code scored 6.9 on the same set).
   Remaining outliers: C-89 / C-95 top octaves (demo has extra click/air), A-84 above 10 kHz.
+
+## Calibration round 3 (23 factory patches)
+
+Added: B-17 Greg Pluck 2, A-57 Outbound, C-58 Noise Patrol, B-2 Polite Pluck, A-3 Little BigMan,
+A-4 Sweetdreams, A-6 She Says Bass, C-14 Saw Hit, B-14 Zeow Pluck. Excluded from the fit: C-1 Sweep
+Drone (the demo sweeps the cutoff by hand; brightness rises ~60 dB over 15 s with static patch data)
+and A-9 80's Invert 1 (heavy feedback + cross-mod, demo pitch ambiguous - still an outlier at mid bands).
+
+* The round-2 settings generalised well: 4.14 dB on the 23-pair set before refitting.
+* Refit: cutoff span 12.8 oct (mid-knob brighter), keytrack reference lowered to note 12 (low notes
+  less dark), contour 10.5 oct. 3.44 dB best; 3.50 dB chosen with base 7 Hz so the kick's settled
+  ping stays ~70 Hz (hardware 61 Hz) instead of drifting to 85 Hz.
