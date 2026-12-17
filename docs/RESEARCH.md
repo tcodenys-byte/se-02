@@ -1,0 +1,68 @@
+# SE-02 emulation: research notes and calibration decisions
+
+Developed by **byte**. This file records what the hardware is known to do, where each fact came from,
+and the number chosen in the code (`Source/engine/Engine.cpp`) for each one. Where a number is a
+judgement call rather than a measurement, it says so, so it can be adjusted against a real unit.
+
+## Architecture (confirmed)
+
+| Fact | Source | Implementation |
+|---|---|---|
+| 3 discrete analog VCOs; waveforms tri, "narrow triangle" (sharktooth, OSC1/2), saw, square, wide pulse, narrow pulse; OSC3 has reverse saw instead of shark | Roland manual, v1.11 user guide, MusicTech | `oscNaive()`, PolyBLEP, 4x oversampled |
+| VCOs are auto-tuned. CPU measures 9 points and interpolates correction 500x/s, so drift is very small | Studio Electronics design page (Tim Caswell) | drift is ±1.2 cents with tiny static offsets |
+| Oscillators bleed slightly into the path at zero level | Sound On Sound (Gordon Reid) | `kBleed = 0.0025` |
+| Mixer/VCF/VCA run hotter than a Model D at full mix ("warmth and grit") | Studio Electronics | `kMixDrive`, tanh ladder input, audio-taper mixer pots |
+| 24 dB ladder, similar to Minimoog, bass loss with emphasis, "fizzy"/wispy top, whistling self-oscillation | SOS, Sonic State, MusicTech, KVR users | TPT ladder, tanh input + per-stage saturation, only partial bass compensation |
+| Lowest cutoff and lowest self-oscillation are both about 50 Hz | SOS | `kCutoffMinHz = 50`, knob spans 8.7 octaves |
+| Key track 0 / 33 / 67 / 100 % | manual | switches add 1/3 and 2/3 |
+| Feedback is a post-VCA, pre-delay tap back into the filter, taken from the Boomstar (later revisions use a diode circuit) | SOS, Roland, SE | AC-coupled, diode-style limiter, 1.6x into the mixer. Howls in the upper third of the knob |
+| VCA based on the Model D, dual gain stage, overdrives gently | SE, Roland | tanh with slight asymmetry |
+| Envelopes ADS with REL switch (OFF / 1,2 / 2), MTRIG, invert, LFO-or-gate amp trigger | manual | `controlTick()` |
+| Envelopes are digital, updated every 2 ms (PIC24), shaped from scope captures of a Model D at every dial marking | SE | 500 Hz control clock with RC smoothing (0.7 ms) |
+| Envelope max time is about 14 s, and the fastest attack/release click | SOS | `kAttackNodes`, `kDecayNodes` |
+| Glide: EXP (Model 55 style) or LIN (Model D style) | SE | one-pole vs linear ramp |
+| LFO is digital with 9 waves (S&H, sine, tri, saw, ramp, sq1, sq2 wide, sq3 narrow, random), FREE / KEY / 1X modes, MIDI sync | manual, user guide | base rate. Random is slewed |
+| MWHL switch: F (strong), H (weak), OFF. H is gentle compared with the Minimoog's over-sensitive vibrato | SOS | F = 7 semitones / 2.5 oct, H = 1 semitone / 0.8 oct |
+| WHL MIX blends LFO with one XMOD source (A = O2→filter, B = O3→O2, C = O3→PW) | SE, manual | wheel adds to the selected XMOD amount |
+| PWM LFO (firmware 1.10): triangle, rate/depth 0–127, pulse waves only | Roland v1.10 addendum | `COM_PWM_RATE` / `COM_PWM_DEPTH` |
+| Velocity goes to filter contour only (no velocity to VCA) | MusicRadar, Sunshine Jones | `COM_DYNAMICS` |
+| OSC2 in LO range gets no keyboard CV and FINE becomes coarse (v1.11) | v1.11 user guide | ±24 semitones |
+| OSC3 LO does not go very slow (reviewers complain) | SOS, MusicTech, Mix | LO = 6 octaves below 8' |
+| Delay is mono, digital, simple. Ranges from short "room" to long, and runs away at high regen | Elektronauts, MusicRadar, user guide | 3 ms – 1.2 s (exp), regen up to 1.06 with soft clip, 6.5 kHz loop LPF |
+
+## PRM file format
+
+Plain text, CRLF, `KEY(value);`. Knobs are 8-bit (0–255). Switches store the position index
+**counted from the bottom of the panel switch** (index 0 is the lowest position). This reading is the
+only one consistent with every patch we have:
+
+* `LFO_MODE 0` = FREE (bottom), `LFO_SYNC 0` = Ø, `FLT_GATE 0` = GATE, `FLT_NORM 1` = NORM
+* `CTRL_GLIDE_TYPE`: 0 OFF, 1 EXP, 2 LIN
+* `FLT_REL`: 0 OFF, 1 "1,2", 2 "2"
+* `LFO_OSC_SEL` / `LFO_FLT`: 0 OFF, 1 H, 2 F
+* `OSC_XMOD`: 0 C, 1 B, 2 A
+* `OSC_RANGE`: 0 LO … 5 2' (knob, counter-clockwise first). `OSC_WAVEFORM` likewise.
+* `OSC_FINE1` = **OSC 2** fine, `OSC_FINE2` = **OSC 3** fine (OSC1 TUNE is master tune and is not
+  stored, per the manual). Range is about ±8 semitones. The "Sultan Sweep" factory patch has
+  FINE1=239 and FINE2=245, which come out as a fifth and a slightly detuned fifth.
+
+## Firmware
+
+`SE02_UPD.BIN` (v1.11) is a compressed image for the controller MCU. Its strings include the PRM
+key names, but the sound engine is analog, so there are no audio DSP curves in it to extract.
+
+## Calibration knobs worth checking against a real unit
+
+`Engine.cpp` top section: `kContourOct`, `kKeytrackRef`, `kCutoffSpanOct`, emphasis curve
+(`4.4 * x^1.2`), envelope node tables, delay time range, LFO rate range (0.04–80 Hz), feedback gain.
+Rendering the same PRM on hardware and with `se02_render` gives a direct A/B comparison.
+
+## Sources
+
+* Roland SE-02 Owner's Manual (supplied) and v1.10 Additional Functions PDF
+* Studio Electronics SE-02 product/design page (Tim Caswell)
+* Gordon Reid, *Sound On Sound*, Roland SE-02 review
+* MusicRadar, MusicTech, Tape Op, Sonic State, Ask.Audio reviews
+* Sunshine Jones, *A User's Guide to the Roland/Studio Electronics SE-02* (v1.11) and "missing manual"
+* Moog Minimoog Model D specifications (contour width 0–4 oct, attack 1 ms–10 s, decay 4 ms–35 s)
+* Elektronauts, KVR, Gearspace and Audiofanzine owner threads

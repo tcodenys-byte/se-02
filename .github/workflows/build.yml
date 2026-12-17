@@ -1,0 +1,66 @@
+name: Build SE-02 VST3 (Windows)
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache JUCE / build deps
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: juce-8.0.4-${{ runner.os }}
+
+      - name: Configure
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DSE02_BUILD_TOOLS=ON
+
+      - name: Build VST3 + Standalone
+        run: cmake --build build --config Release --target SE02_VST3 SE02_Standalone se02_render --parallel
+
+      - name: Smoke test engine (render factory presets)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path renders | Out-Null
+          Get-ChildItem presets/factory/*.PRM | ForEach-Object {
+            & build/Release/se02_render.exe $_.FullName ("renders/" + $_.BaseName + ".wav") riff
+            if ($LASTEXITCODE -ne 0) { throw "render failed for $($_.Name)" }
+          }
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $out = "SE-02-Windows-x64"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Copy-Item -Recurse "build/SE02_artefacts/Release/VST3/SE-02.vst3" "$out/"
+          Copy-Item "build/SE02_artefacts/Release/Standalone/SE-02.exe" "$out/"
+          New-Item -ItemType Directory -Force -Path "$out/Patches" | Out-Null
+          Copy-Item presets/factory/*.PRM "$out/Patches/"
+          Copy-Item README.md "$out/"
+          Compress-Archive -Path "$out/*" -DestinationPath "$out.zip" -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SE-02-Windows-x64
+          path: SE-02-Windows-x64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preset-renders
+          path: renders/
+
+      - name: Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: SE-02-Windows-x64.zip
