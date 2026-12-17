@@ -322,7 +322,7 @@ PanelComponent::PanelComponent (SE02Processor& p) : proc (p)
     nextPatch.setBounds (1184, 518, 46, 54); nextPatch.text = ">";
     initBtn.setBounds (1238, 518, 88, 54);  initBtn.text = "INIT"; initBtn.textColour = theme::orangeLit;
     saveBtn.setBounds (1330, 518, 72, 54);  saveBtn.text = "SAVE";
-    loadBtn.setBounds (1406, 518, 72, 54);  loadBtn.text = "LOAD";
+    loadBtn.setBounds (1406, 518, 72, 54);  loadBtn.text = "PRESETS";
     setupBtn.setBounds (1482, 518, 80, 54); setupBtn.text = "SETUP";
     for (auto* b : { &prevPatch, &nextPatch, &initBtn, &saveBtn, &loadBtn, &setupBtn })
     {
@@ -345,7 +345,7 @@ PanelComponent::PanelComponent (SE02Processor& p) : proc (p)
     nextPatch.onClick = [step] (const juce::ModifierKeys&) { step (1); };
     initBtn.onClick = [this] (const juce::ModifierKeys&) { proc.initPatch(); showTemp ("INI"); };
     saveBtn.onClick = [this] (const juce::ModifierKeys&) { writePatchDialog(); };
-    loadBtn.onClick = [this] (const juce::ModifierKeys&) { loadPatchDialog(); };
+    loadBtn.onClick = [this] (const juce::ModifierKeys&) { if (onTogglePresets) onTogglePresets(); };
     setupBtn.onClick = [this] (const juce::ModifierKeys&) { setup->setVisible (! setup->isVisible()); setup->toFront (false); };
 
     setup = std::make_unique<SetupOverlay> (proc, lnf);
@@ -1552,6 +1552,7 @@ void PanelComponent::timerCallback()
 #if SE02_DEV_SNAPSHOT
     static int frames = 0;
     ++frames;
+    if (frames == 8 && juce::SystemStats::getEnvironmentVariable ("SE02_SNAPSHOT_PRESETS", {}).isNotEmpty() && onTogglePresets) onTogglePresets();
     if (frames == 20)
     {
         auto path = juce::SystemStats::getEnvironmentVariable ("SE02_SNAPSHOT", {});
@@ -1563,7 +1564,10 @@ void PanelComponent::timerCallback()
             }
             if (juce::SystemStats::getEnvironmentVariable ("SE02_SNAPSHOT_SETUP", {}).isNotEmpty()) setup->setVisible (true);
             updateLights();
-            auto img = createComponentSnapshot (getLocalBounds(), true, 1.0f);
+            juce::Component* target = this;
+            if (juce::SystemStats::getEnvironmentVariable ("SE02_SNAPSHOT_PRESETS", {}).isNotEmpty() && getParentComponent() != nullptr)
+                target = getParentComponent();
+            auto img = target->createComponentSnapshot (target->getLocalBounds(), true, 1.0f);
             juce::File f (path);
             f.deleteFile();
             juce::FileOutputStream os (f);
@@ -1731,6 +1735,7 @@ void PanelComponent::timerCallback()
     for (auto& b : funcButtons) b.repaint();
     for (auto& s : steps) s.repaint();
     manual.repaint();
+    if (loadBtn.lit != presetsOpen) { loadBtn.lit = presetsOpen; loadBtn.repaint(); }
     repaint (gateLedPos.expanded (6));
     repaint (tempoLedPos.expanded (4));
     repaint (nameDisplay);
@@ -1745,17 +1750,34 @@ void PanelComponent::timerCallback()
 // =====================================================================================
 // Editor
 // =====================================================================================
-SE02Editor::SE02Editor (SE02Processor& p) : AudioProcessorEditor (&p), panel (p)
+SE02Editor::SE02Editor (SE02Processor& p) : AudioProcessorEditor (&p), panel (p), browser (p)
 {
     addAndMakeVisible (panel);
+    addChildComponent (browser);
+    panel.onTogglePresets = [this] { togglePresets(); };
+    browser.onClose = [this] { if (browser.isVisible()) togglePresets(); };
     setResizable (true, true);
-    const double ratio = (double) PanelComponent::W / PanelComponent::H;
+    applyLayout (false);
+}
+
+void SE02Editor::applyLayout (bool keepWidth)
+{
+    const int totalH = PanelComponent::H + (browser.isVisible() ? PresetBrowser::H : 0);
+    const double ratio = (double) PanelComponent::W / totalH;
+    const int w = keepWidth ? getWidth() : 1272;
     if (auto* c = getConstrainer())
     {
         c->setFixedAspectRatio (ratio);
-        c->setSizeLimits (795, 295, 3180, 1180);
+        c->setSizeLimits (795, (int) (795 / ratio), 3180, (int) (3180 / ratio));
     }
-    setSize (1272, 472);
+    setSize (w, (int) std::lround (w / ratio));
+}
+
+void SE02Editor::togglePresets()
+{
+    browser.setVisible (! browser.isVisible());
+    panel.presetsOpen = browser.isVisible();
+    applyLayout (true);
 }
 
 void SE02Editor::resized()
@@ -1763,4 +1785,6 @@ void SE02Editor::resized()
     const float s = (float) getWidth() / (float) PanelComponent::W;
     panel.setTransform (juce::AffineTransform::scale (s));
     panel.setBounds (0, 0, PanelComponent::W, PanelComponent::H);
+    browser.setTransform (juce::AffineTransform::scale (s));
+    browser.setBounds (0, PanelComponent::H, PanelComponent::W, PresetBrowser::H);
 }

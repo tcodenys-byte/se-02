@@ -82,6 +82,11 @@ then click step [9] and push VALUE twice.
 | `[EDIT]` + `[PTN]` | **SONG SETUP**: `[1]` destination, `[2]` sync, `[3]` tempo 40-400, `[4]` key trigger, `[5]` loop, **`[9]` Clear Song** |
 | push VALUE | **Song Write**: choose `[1]`-`[16]`, push, push |
 
+### PRESETS browser
+**PRESETS** (bottom bar) opens a browser under the panel. Every folder inside `Documents\byte\SE-02`
+is listed, including sub-folders you make yourself, plus the built-in FACTORY set. Click a patch to load it.
+Arrow keys browse, PgUp/PgDn change folder, and the search box filters. New files show up automatically.
+
 ### SYSTEM / power-on functions → **SETUP** button
 MIDI channel (ONn / 1-16), sync (P-S / Int / host), MIDI key trigger, **Factory Reset** (hold `[1]`),
 **Backup** (hold `[2]`), **Restore** (hold `[3]`). Patterns, songs and system settings are kept globally in

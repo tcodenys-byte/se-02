@@ -58,6 +58,8 @@ public:
     bool manualMode = false;
     bool selectPatch (int bank, int number);
     bool loadPrmFile (const juce::File&);
+    bool loadFromBrowser (const juce::File&);   // keeps bank/number in sync when the file is in a bank folder
+    juce::File lastLoadedFile;
     bool loadPrmText (const juce::String& text, const juce::String& fallbackName);
     bool savePrmFile (const juce::File&, const juce::String& name);
     bool writeUserSlot (int slot, const juce::String& name); // Patch Write to USER-slot

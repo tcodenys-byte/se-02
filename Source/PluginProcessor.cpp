@@ -656,7 +656,20 @@ bool SE02Processor::loadPrmText (const juce::String& text, const juce::String& f
 
 bool SE02Processor::loadPrmFile (const juce::File& f)
 {
-    return loadPrmText (f.loadFileAsString(), f.getFileNameWithoutExtension());
+    const bool ok = loadPrmText (f.loadFileAsString(), f.getFileNameWithoutExtension());
+    if (ok) lastLoadedFile = f;
+    return ok;
+}
+
+bool SE02Processor::loadFromBrowser (const juce::File& f)
+{
+    for (int b = 0; b < NumBanks; ++b)
+    {
+        const auto& list = banks[(size_t) b];
+        for (int i = 0; i < list.size(); ++i)
+            if (list[i].file == f) return selectPatch (b, i + 1);
+    }
+    return loadPrmFile (f);
 }
 
 bool SE02Processor::selectPatch (int bank, int number)
@@ -666,6 +679,7 @@ bool SE02Processor::selectPatch (int bank, int number)
     if (number < 1 || number > list.size()) return false;
     const auto& r = list.getReference (number - 1);
     const bool ok = r.embedded.isNotEmpty() ? loadPrmText (r.embedded, r.name) : loadPrmFile (r.file);
+    if (ok && r.embedded.isNotEmpty()) lastLoadedFile = juce::File();
     if (ok) { currentBank = bank; currentPatchNumber = number; }
     return ok;
 }

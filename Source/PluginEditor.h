@@ -4,6 +4,7 @@
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
 #include "ui/Controls.h"
+#include "ui/PresetBrowser.h"
 
 class SetupOverlay;
 
@@ -24,6 +25,8 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override {}
     bool keyPressed (const juce::KeyPress&) override;
+    std::function<void()> onTogglePresets;
+    bool presetsOpen = false;
     void mouseDown (const juce::MouseEvent&) override;
 
 private:
@@ -141,7 +144,10 @@ public:
     explicit SE02Editor (SE02Processor&);
     void resized() override;
     void paint (juce::Graphics& g) override { g.fillAll (theme::panel); }
+    void togglePresets();
 private:
+    void applyLayout (bool keepWidth);
     PanelComponent panel;
+    PresetBrowser browser;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SE02Editor)
 };
