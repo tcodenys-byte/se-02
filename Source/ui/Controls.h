@@ -103,10 +103,29 @@ class ValueEncoder : public juce::Component
 public:
     ValueEncoder() { knob.getProperties().set ("endless", true); knob.setInterceptsMouseClicks (false, false); addAndMakeVisible (knob); }
     std::function<void (int)> onStep;
+    std::function<void()> onPush;   // click without turning = push (WRITE)
     void resized() override { knob.setBounds (getLocalBounds()); }
-    void mouseDown (const juce::MouseEvent& e) override { lastY = e.position.y; acc = 0.0f; }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        lastY = e.position.y; acc = 0.0f; moved = false;
+        if (e.mods.isPopupMenu() && onPush) { pushFlash(); onPush(); }   // right-click = push
+    }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (! moved && e.getDistanceFromDragStart() < 3 && ! e.mods.isPopupMenu() && onPush) { pushFlash(); onPush(); }
+    }
+    void pushFlash()
+    {
+        knob.getProperties().set ("radius", 15.5);
+        knob.repaint();
+        juce::Timer::callAfterDelay (120, [safe = juce::Component::SafePointer<ValueEncoder> (this)] {
+            if (safe != nullptr) { safe->knob.getProperties().set ("radius", 17.0); safe->knob.repaint(); }
+        });
+    }
     void mouseDrag (const juce::MouseEvent& e) override
     {
+        if (e.mods.isPopupMenu()) return;
+        if (e.getDistanceFromDragStart() >= 3) moved = true;
         acc += (lastY - e.position.y);
         lastY = e.position.y;
         const float stepPx = e.mods.isShiftDown() ? 14.0f : 6.0f;
@@ -129,6 +148,7 @@ private:
         if (onStep) onStep (d);
     }
     float lastY = 0, acc = 0, angle = 0, wheelAcc = 0;
+    bool moved = false;
 };
 
 // ---------------------------------------------------------------- vertical slide switch
@@ -198,24 +218,34 @@ class LedButton : public juce::Component
 {
 public:
     juce::String text;
-    bool lit = false, blink = false, textInside = false;
+    bool lit = false, textInside = false, held = false;
+    int blink = 0;  // 0 steady, 1 slow, 2 fast
     juce::Colour textColour { theme::panel };
+    std::function<void (const juce::MouseEvent&)> onDown, onUp;
+    // convenience for simple buttons (left click only)
     std::function<void (const juce::ModifierKeys&)> onClick;
-    std::function<void()> onRelease;
 
     void paint (juce::Graphics& g) override
     {
         auto r = getLocalBounds().toFloat().reduced (1.5f);
         g.setColour (juce::Colours::black.withAlpha (0.3f));
         g.fillRoundedRectangle (r.translated (0.0f, 2.0f), 4.0f);
-        juce::ColourGradient grad (pressed ? theme::button.darker (0.2f) : theme::buttonHi, r.getX(), r.getY(),
+        const bool down = pressed || held;
+        juce::ColourGradient grad (down ? theme::button.darker (0.2f) : theme::buttonHi, r.getX(), r.getY(),
                                    theme::button.darker (0.25f), r.getX(), r.getBottom(), false);
         g.setGradientFill (grad);
         g.fillRoundedRectangle (r, 4.0f);
         g.setColour (juce::Colours::black.withAlpha (0.7f));
         g.drawRoundedRectangle (r, 4.0f, 1.0f);
+        if (held)
+        {
+            g.setColour (juce::Colours::white.withAlpha (0.9f));
+            g.drawRoundedRectangle (r.expanded (0.5f), 4.5f, 2.0f);
+        }
         auto led = r.removeFromBottom (r.getHeight() * 0.28f).reduced (r.getWidth() * 0.16f, 2.0f);
-        const bool on = lit && (! blink || ((juce::Time::getMillisecondCounter() / 250) & 1));
+        const auto t = juce::Time::getMillisecondCounter();
+        const bool phase = blink == 0 || (blink == 1 ? ((t / 400) & 1) : ((t / 130) & 1));
+        const bool on = lit && phase;
         g.setColour (on ? theme::orangeLit : theme::ledOff);
         g.fillRoundedRectangle (led.withHeight (juce::jmin (3.0f, led.getHeight())).withCentre (led.getCentre()), 1.5f);
         if (on)
@@ -230,8 +260,14 @@ public:
             g.drawFittedText (text, r.toNearestInt(), juce::Justification::centred, 1);
         }
     }
-    void mouseDown (const juce::MouseEvent& e) override { pressed = true; repaint(); if (onClick) onClick (e.mods); }
-    void mouseUp (const juce::MouseEvent&) override { pressed = false; repaint(); if (onRelease) onRelease(); }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        pressed = ! e.mods.isPopupMenu();
+        repaint();
+        if (onDown) onDown (e);
+        else if (onClick && ! e.mods.isPopupMenu()) onClick (e.mods);
+    }
+    void mouseUp (const juce::MouseEvent& e) override { pressed = false; repaint(); if (onUp) onUp (e); }
 private:
     bool pressed = false;
 };
@@ -240,7 +276,7 @@ private:
 class PadButton : public juce::Component
 {
 public:
-    bool lit = false, cursor = false, playing = false;
+    bool lit = false, cursor = false, playing = false, held = false, blink = false, dim = false;
     juce::Colour base { theme::padBlue };
     std::function<void (const juce::MouseEvent&)> onDown;
     std::function<void (const juce::MouseEvent&)> onUp;
@@ -252,8 +288,9 @@ public:
         g.fillRoundedRectangle (r.translated (0.0f, 2.0f), 5.0f);
         g.setColour (juce::Colours::white.withAlpha (0.35f));
         g.drawRoundedRectangle (r.expanded (1.5f), 6.0f, 1.0f);
-        juce::Colour c = lit ? theme::orangeLit : base;
-        if (playing) c = lit ? theme::orangeLit.brighter (0.35f) : base.brighter (0.4f);
+        const bool on = lit && (! blink || ((juce::Time::getMillisecondCounter() / 300) & 1));
+        juce::Colour c = on ? theme::orangeLit : (dim ? base.darker (0.35f) : base);
+        if (playing) c = on ? theme::orangeLit.brighter (0.35f) : base.brighter (0.4f);
         juce::ColourGradient grad (c.brighter (0.15f), r.getX(), r.getY(), c.darker (0.15f), r.getX(), r.getBottom(), false);
         g.setGradientFill (grad);
         g.fillRoundedRectangle (r, 5.0f);
@@ -264,7 +301,14 @@ public:
             g.setColour (theme::ink);
             g.drawRoundedRectangle (r.reduced (2.0f), 4.0f, 2.0f);
         }
-        if (lit)
+        if (held)
+        {
+            g.setColour (theme::ink);
+            g.drawRoundedRectangle (r.expanded (1.0f), 6.0f, 3.0f);
+            g.setColour (juce::Colours::white);
+            g.drawRoundedRectangle (r.reduced (1.5f), 4.0f, 1.5f);
+        }
+        if (on)
         {
             g.setColour (theme::orangeLit.withAlpha (0.18f));
             g.fillRoundedRectangle (r.expanded (3.0f), 7.0f);
@@ -278,6 +322,8 @@ public:
 class SevenSeg : public juce::Component
 {
 public:
+    std::function<void()> onClick;   // clicking the display = EXIT
+    void mouseDown (const juce::MouseEvent&) override { if (onClick) onClick(); }
     void setText (const juce::String& t, bool dotIndicator = false)
     {
         if (t == text && dotIndicator == dot) return;

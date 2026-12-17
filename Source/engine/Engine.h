@@ -42,6 +42,8 @@ public:
     void syncLfoToBeat (double ppqPosition, bool playing);
 
     bool isGateOn() const { return gate; }
+    // PITCH CALIBRATION: re-centres the (simulated) VCO drift
+    void recalibrate() { for (auto& o : osc) { o.drift = 0.0f; o.driftTarget = 0.0f; } }
     float lfoValueForLed() const { return lfoOut; }
 
     // renders mono output (caller duplicates to stereo)

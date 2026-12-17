@@ -31,15 +31,63 @@ For personal, non-commercial use only. The SE-02 name and design belong to their
 
 ## Using the panel
 
-| Hardware | Plugin |
+### Holding buttons (hardware combinations)
+The hardware uses "hold X and press Y" combinations. In the plugin:
+
+* **Right-click** a button to latch it as *held* (dark ring). Right-click it again to release it.
+* Left-clicking and holding the mouse button also counts as held. The mouse wheel turns VALUE meanwhile.
+* Releasing a held button that took part in no combination counts as an ordinary press, as on the hardware.
+* **VALUE**: drag or scroll to turn it. Left-click or right-click without turning to **push** it (WRITE).
+* **EXIT** (used to cancel write/clear/setup): press **Esc**, or click the 3-digit display.
+
+Example: *Clear Pattern* = right-click NOTE, click GATE, right-click NOTE again to release (SEQ SETUP is now on),
+then click step [9] and push VALUE twice.
+
+### PATCH mode
+| Hardware | What it does |
 |---|---|
-| Mode switch PATCH / SEQ / SONG | same (SONG mode isn't emulated) |
-| PATCH: `[A]-[C]`, `[USER]` + number keys, or VALUE | same. `-`/`+` keys step through patches |
-| COMP, PLAY, TRANSPOSE, OCT-/OCT+ | same. Shift-click OCT± changes transpose. Right-click OCT± resets octave |
-| `[COMP]+[PLAY]` patch setup | **SETUP** button |
-| VALUE push = Write | click **WRITE** under VALUE, or **SAVE** |
-| SEQ: NOTE / GATE / GLIDE / PRM / PERFORM | click a step to select it (shift adds more), then turn VALUE. Right-click toggles a step on/off. In NOTE mode, playing a MIDI key enters the note. In PRM mode, move any knob to record it into the selected steps |
-| `■/▶` (MANUAL) | starts/stops the sequencer (follows host transport when SEQ SYNC = HOST) |
+| `[A]`-`[C]`, `[USER]`, then `[0]`-`[9]` or VALUE | select a patch. Press `[A]` again to get bank **D** (A blinks) |
+| `[COMP]` | compare the edited patch with the saved one |
+| `[PLAY]` | `[5]`-`[16]` become a one-octave keyboard |
+| `[OCT-]` / `[OCT+]` | ±3 octaves (lit, slow blink, fast blink). Both at once = reset |
+| hold `[TRANSPOSE]` + `[OCT±]` or VALUE | transpose ±12. Hold TRANSPOSE + OCT- + OCT+ = reset. Tap TRANSPOSE = on/off |
+| `[COMP]` + `[PLAY]` | **PATCH SETUP**: `[1]` bend, `[2]` mod wheel, `[3]` AT>LFO, `[4]` AT>cutoff, `[5]` contour/velocity, `[6]` volume, `[7]` PWM rate, `[8]` PWM depth, **`[9]` Clear Patch** (push VALUE, push again) |
+| push VALUE | **Patch Write**: choose a USER slot (number keys or VALUE), push, push again to confirm |
+| hold `[TRANSPOSE]` + push VALUE | pitch calibration (re-centres VCO drift) |
+| `[MANUAL]` | manual mode (sound = panel) |
+
+### SEQ mode
+| Hardware | What it does |
+|---|---|
+| no function lit: `[0]`-`[9]` or VALUE | select pattern 1-128 (while playing, it switches when the current pattern ends) |
+| `[■/▶]` | play / stop |
+| `[NOTE]`: tap step | note on/off. Hold step + VALUE (or play a key) = note. Hold NOTE + VALUE = note for all lit steps |
+| `[GATE]`: hold step + VALUE | gate 10-100, then **TIE**. Hold GATE + VALUE = all lit steps |
+| `[GLIDE]`: tap step | glide on/off |
+| `[PRM]`: hold step + move a knob/switch | record one parameter motion. Hold PRM + step = erase that step. Hold PRM + VALUE = erase all |
+| `[PERFORM]` + step | `[1]`-`[6]` scale, `[8]` shuffle, `[9]`-`[12]` direction, `[14]` first, `[15]` last, `[16]` tempo (VALUE) |
+| `[PERFORM]` + `[NOTE]` | **STEP NOTE**: play notes to fill steps 1→16. VALUE moves. A step press deletes it and jumps there |
+| `[PERFORM]` + `[■/▶]` | **realtime recording** with metronome. VALUE = metronome OFF/n-1..n-5. Step press deletes that step. Knob moves are recorded |
+| `[NOTE]` + `[GATE]` | **SEQ SETUP**: `[1]` destination, `[2]` sync (Int / host), `[3]` key trigger (OFF/On/trn), **`[9]` Clear Pattern** |
+| push VALUE | **Pattern Write** (saved together with the current patch) |
+
+### SONG mode
+| Hardware | What it does |
+|---|---|
+| `[1]`-`[16]` | select song. `[■/▶]` plays/stops |
+| `[EDIT]` | edit: VALUE picks the part, `[0]`-`[9]` set its pattern |
+| `[PTN]` (blinks) | `[0]`-`[9]` set repeats (1-100) |
+| `[PATCH]` | bank + number for the part's patch, or `[MANUAL]` for manual sound |
+| `[INS]` / `[DEL]` | insert / delete a part |
+| `[EDIT]` + `[PTN]` | **SONG SETUP**: `[1]` destination, `[2]` sync, `[3]` tempo 40-400, `[4]` key trigger, `[5]` loop, **`[9]` Clear Song** |
+| push VALUE | **Song Write**: choose `[1]`-`[16]`, push, push |
+
+### SYSTEM / power-on functions → **SETUP** button
+MIDI channel (ONn / 1-16), sync (P-S / Int / host), MIDI key trigger, **Factory Reset** (hold `[1]`),
+**Backup** (hold `[2]`), **Restore** (hold `[3]`). Patterns, songs and system settings are kept globally in
+`Documents/byte/SE-02/Memory.xml`, like the hardware's memory, so every instance and project shares them.
+
+Not applicable in software: firmware update, CV/gate jacks (PATCH SETUP `[15]`/`[16]`), chain mode, auto-off, MIDI out/thru.
 
 ## Building
 
