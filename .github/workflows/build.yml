@@ -23,7 +23,7 @@ jobs:
           key: juce-8.0.4-${{ runner.os }}
 
       - name: Configure
-        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DSE02_BUILD_TOOLS=ON
+        run: cmake -S . -B build -A x64 -DSE02_BUILD_TOOLS=ON
 
       - name: Build VST3 + Standalone
         run: cmake --build build --config Release --target SE02_VST3 SE02_Standalone se02_render --parallel
