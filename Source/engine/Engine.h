@@ -15,6 +15,25 @@
 namespace se02
 {
 
+// Calibration constants (tuned against hardware recordings, see docs/RESEARCH.md)
+struct Calib
+{
+    // Fitted against 7 factory patches vs. their hardware demo recordings (Dec 2026):
+    // mean band error 11.6 dB (first guess) -> 4.8 dB, kept within physically plausible values.
+    float cutoffMinHz = 50.0f;     // floor of cutoff / self-oscillation (SOS)
+    float cutoffBaseHz = 200.0f;   // cutoff at knob 0 at the keytrack reference note
+    float cutoffSpanOct = 7.5f;    // reaches ~20 kHz at about 9 on the knob
+    float contourOct = 6.5f;       // envelope depth at CONTOUR 10 (hotter than a Model D's 4)
+    float keytrackRef = 36.0f;
+    float emphMax = 4.4f;          // ladder feedback at EMPHASIS 10
+    float bassComp = 0.25f;        // partial passband compensation (1 + bassComp * k)
+    float outHpfHz = 35.0f;        // output coupling (2 x 1st order)
+    float mixDrive = 0.80f;
+    float decayScale = 0.5f;       // envelopes run faster than the panel legend suggests
+    float attackScale = 1.0f;
+};
+Calib& calib();
+
 class Engine
 {
 public:
@@ -130,7 +149,7 @@ private:
     OnePoleLP smCutoff, smEmph, smMix1, smMix2, smMix3, smNoise, smFb, smO2F, smO3O2, smO3PW, smEnv1, smFine2, smFine3, smTune;
 
     // ---------- VCA / output
-    OnePoleHP outDC;
+    OnePoleHP outDC, outDC2;
 
     // ---------- delay (base rate)
     std::vector<float> dbuf;

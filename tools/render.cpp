@@ -9,6 +9,7 @@
 #include <vector>
 #include <string>
 #include <cstring>
+#include <cstdlib>
 
 using namespace se02;
 
@@ -35,6 +36,15 @@ int main (int argc, char** argv)
 {
     if (argc < 3) { std::printf ("usage: %s patch.PRM out.wav [riff|sweep|selfosc|env]\n", argv[0]); return 1; }
     const int sr = 48000;
+    {
+        auto& c = calib();
+        struct { const char* n; float* v; } t[] = {
+            { "CAL_CUTOFF_MIN", &c.cutoffMinHz }, { "CAL_CUTOFF_BASE", &c.cutoffBaseHz }, { "CAL_SPAN", &c.cutoffSpanOct },
+            { "CAL_CONTOUR", &c.contourOct }, { "CAL_KEYREF", &c.keytrackRef }, { "CAL_EMPH", &c.emphMax },
+            { "CAL_BASSCOMP", &c.bassComp }, { "CAL_HPF", &c.outHpfHz }, { "CAL_DRIVE", &c.mixDrive },
+            { "CAL_DECAY", &c.decayScale }, { "CAL_ATTACK", &c.attackScale } };
+        for (auto& x : t) if (const char* v = std::getenv (x.n)) *x.v = (float) std::atof (v);
+    }
     Engine e;
     std::string mode = argc > 3 ? argv[3] : "riff";
 

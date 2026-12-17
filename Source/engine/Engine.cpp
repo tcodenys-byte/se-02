@@ -23,13 +23,10 @@ static const LogCurve kDecayCurve { kDecayNodes, 7 };
 static constexpr float kEnvTick = 0.002f;          // PIC24 update period
 static constexpr float kAttackTarget = 1.30f;      // RC attack charges past the peak comparator
 static constexpr float kFastRelease = 0.003f;      // REL switch "off"
-static constexpr float kCutoffMinHz = 50.0f;       // SOS: cutoff & self-osc bottom out ~50 Hz
-static constexpr float kCutoffSpanOct = 8.7f;      // 50 Hz .. ~20.8 kHz over the knob
-static constexpr float kContourOct = 4.5f;         // Model D: 0..4 oct, SE runs hotter
-static constexpr float kKeytrackRef = 36.0f;       // C2 = 0 V keyboard CV
 static constexpr float kBleed = 0.0025f;           // oscillator bleed at zero level (SOS)
 static constexpr float kNoiseGain = 1.45f;         // SE-02 noise is notably loud
-static constexpr float kMixDrive = 0.80f;          // mixer -> ladder input scaling (hot)
+
+Calib& calib() { static Calib c; return c; }
 
 // LFO sync divisions in quarter-note beats, slow -> fast
 static const double kLfoDiv[] = { 16, 12, 8, 6, 4, 3, 2, 1.5, 4.0 / 3.0, 1, 0.75, 2.0 / 3.0, 0.5,
@@ -58,7 +55,8 @@ void Engine::prepare (double sampleRate, int maxBlock)
     for (auto& o : osc) o.dcBlock.setup (6.0f, (float) fsOS);
     fbHP.setup (90.0f, (float) fsOS);
     fbLP.setup (9000.0f, (float) fsOS);
-    outDC.setup (8.0f, (float) sr);
+    outDC.setup (calib().outHpfHz, (float) sr);
+    outDC2.setup (calib().outHpfHz, (float) sr);
 
     const float rcTau = 0.004f; // CV DAC smoothing
     for (auto* s : { &smCutoff, &smEmph, &smMix1, &smMix2, &smMix3, &smNoise, &smFb, &smO2F, &smO3O2, &smO3PW, &smEnv1, &smFine2, &smFine3, &smTune })
@@ -166,6 +164,9 @@ void Engine::noteOn (int note, float vel, bool forceGlide, bool tieLegato)
     {
         lfoPhase = 0.0;
         lfoOneShotDone = false;
+        lfoSH = rng.bi();
+        lfoRndA = lfoRndB;
+        lfoRndB = rng.bi();
     }
 }
 
@@ -264,8 +265,8 @@ void Engine::controlTick()
 
     const int rel = sw (P_FLT_REL); // 0 = OFF, 1 = "1,2", 2 = "2"
     auto run = [&] (Env& e, bool g, int atk, int dec, int sus, bool releaseUsesDecay) {
-        const float tA = kAttackCurve.eval (knob01 (atk));
-        const float tD = kDecayCurve.eval (knob01 (dec));
+        const float tA = kAttackCurve.eval (knob01 (atk)) * calib().attackScale;
+        const float tD = kDecayCurve.eval (knob01 (dec)) * calib().decayScale;
         const float sL = knob01 (sus);
         if (! g && e.stage != Env::Idle) e.stage = Env::Release;
         switch (e.stage)
@@ -311,7 +312,8 @@ double Engine::lfoRateHz() const
         const int idx = std::min (n - 1, (int) (knob01 (P_LFO_RATE) * n));
         return tempoBpm / 60.0 / kLfoDiv[idx];
     }
-    return 0.04 * std::pow (2000.0, (double) knob01 (P_LFO_RATE));
+    // measured from factory demos: rate 46 -> 0.46 Hz, 59 -> 0.69 Hz, 109 -> 2.77 Hz
+    return 0.134 * std::pow (1200.0, (double) knob01 (P_LFO_RATE));
 }
 
 float Engine::lfoWave (float ph, int wave)
@@ -427,7 +429,7 @@ void Engine::process (float* out, int numSamples)
                                       + aftertouch * p (P_COM_AFT_SENS1) / 127.0f * 2.0f, 0.0f, 24.0f);
     const float lfoFltDepth = std::pow (knob01 (P_LFO_FILTER), 1.5f) * 3.0f;
     const float dyn = p (P_COM_DYNAMICS) / 127.0f;
-    const float contour = knob01 (P_FLT_CONTOUR) * kContourOct * (1.0f - dyn + dyn * velocity);
+    const float contour = knob01 (P_FLT_CONTOUR) * calib().contourOct * (1.0f - dyn + dyn * velocity);
     const float atCut = aftertouch * p (P_COM_AFT_SENS2) / 127.0f * 3.0f;
     const float vol = p (P_COM_VOLUME) / 100.0f * (p (P_MASTER_VOLUME) / 255.0f) * 1.25f;
 
@@ -505,7 +507,7 @@ void Engine::process (float* out, int numSamples)
         const float fine2 = clampf ((smFine2.process (p (P_OSC_FINE1)) - 128.0f) / 127.0f, -1.0f, 1.0f);
         const float fine3 = clampf ((smFine3.process (p (P_OSC_FINE2)) - 128.0f) / 127.0f, -1.0f, 1.0f);
         const float tune = clampf ((smTune.process (p (P_OSC1_TUNE)) - 128.0f) / 127.0f, -1.0f, 1.0f) * 2.0f;
-        const float k = 4.4f * std::pow (emph, 1.2f);
+        const float k = calib().emphMax * std::pow (emph, 1.2f);
 
         // ---- slow analog drift (VCOs are temperature stabilised + auto tuned -> small)
         for (auto& o : osc)
@@ -532,8 +534,8 @@ void Engine::process (float* out, int numSamples)
         const double inc3 = std::min (0.45, (double) f3 / fsOS);
 
         // ---- filter cutoff (log2 Hz) without audio-rate terms
-        float cutOct = std::log2 (kCutoffMinHz) + kCutoffSpanOct * cut
-                       + kt * (glidePitch + octTr - kKeytrackRef) / 12.0f
+        float cutOct = std::log2 (calib().cutoffBaseHz) + calib().cutoffSpanOct * cut
+                       + kt * (glidePitch + octTr - calib().keytrackRef) / 12.0f
                        + polarity * contour * fenv.out
                        + lfoOut * lfoFltDepth + wheelLfo * mwFil + atCut;
 
@@ -588,11 +590,11 @@ void Engine::process (float* out, int numSamples)
             fb = fb / (1.0f + std::fabs (fb));
             fb = fbLP.process (fb);
             float mix = a1 * m1 + a2 * m2 + a3 * m3 + nz * mn + (a1 + a2 + a3) * kBleed + fb * 1.6f;
-            mix *= kMixDrive;
+            mix *= calib().mixDrive;
 
             // ---- 24 dB ladder (TPT core, tanh input + per-stage soft saturation)
             const float oct = cutOct + a2 * o2f;
-            const float fc = clampf (fastExp2 (oct), kCutoffMinHz, maxFc);
+            const float fc = clampf (fastExp2 (oct), calib().cutoffMinHz, maxFc);
             const float g = std::tan ((float) kPi * fc / fsOSf);
             const float G = g / (1.0f + g);
             const float b = 1.0f / (1.0f + g);
@@ -607,7 +609,7 @@ void Engine::process (float* out, int numSamples)
             v = (in3 - s3) * G;          float y3 = v + s3; s3 = y3 + v;
             float in4 = fastTanh (y3 * 1.05f) / 1.05f;
             v = (in4 - s4) * G;          float y4 = v + s4; s4 = y4 + v;
-            const float filt = y4 * (1.0f + 0.25f * k);
+            const float filt = y4 * (1.0f + calib().bassComp * k);
 
             // ---- VCA (Model D derived, dual gain stage, gentle overdrive)
             float vca = filt * aEnv * 1.15f;
@@ -621,7 +623,7 @@ void Engine::process (float* out, int numSamples)
         if (os == 4)      s = dec2.process (dec1.process (osTmp[0], osTmp[1]), dec1.process (osTmp[2], osTmp[3]));
         else if (os == 2) s = dec2.process (osTmp[0], osTmp[1]);
         else              s = osTmp[0];
-        s = outDC.process (s);
+        s = outDC2.process (outDC.process (s));
 
         // ---- digital delay (mono)
         const float dSamp = clampf (dTimeSm.process (dTarget), 1.0f, (float) (dlen - 4));

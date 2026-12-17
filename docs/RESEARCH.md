@@ -66,3 +66,20 @@ Rendering the same PRM on hardware and with `se02_render` gives a direct A/B com
 * Sunshine Jones, *A User's Guide to the Roland/Studio Electronics SE-02* (v1.11) and "missing manual"
 * Moog Minimoog Model D specifications (contour width 0–4 oct, attack 1 ms–10 s, decay 4 ms–35 s)
 * Elektronauts, KVR, Gearspace and Audiofanzine owner threads
+
+## Calibration against factory demos (round 1)
+
+Seven factory patches (A-19 Thumbtacker, C-72 S&H 2, A-74 Franked Out, A-84 HarmonicRipple,
+B-100 DA Lead 3, B-104 4th Banger, A-125 Sweepertrain) were rendered with the notes transcribed from
+Roland's demo recordings and compared band by band, both on average and frame by frame per note.
+
+* **LFO rate**: measured 46 -> 0.46 Hz, 59 -> 0.69 Hz, 109 -> 2.77 Hz, so `f = 0.134 * 1200^knob`
+  (0.13-160 Hz). The first guess was ~3x too slow.
+* **Filter**: knob 0 = 200 Hz at C2, ~7.5 oct span, contour 6.5 oct, emphasis max 4.4, output
+  coupling 35 Hz. Band error dropped from 11.6 dB to 4.8 dB.
+* **Envelopes** run at ~0.5x the times printed on the panel legend.
+* **Bug fixed**: in KEY/1X mode the LFO now draws fresh random values at every restart
+  (S&H 2 was silent before).
+
+Known residual: Thumbtacker's filter sweep starts falling sooner on hardware than in the emulation.
+Dry single-note recordings (no delay) from a real unit would pin down envelope timing further.
