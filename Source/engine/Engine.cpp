@@ -509,7 +509,7 @@ void Engine::process (float* out, int numSamples)
         const float fine2 = clampf ((smFine2.process (p (P_OSC_FINE1)) - 128.0f) / 127.0f, -1.0f, 1.0f);
         const float fine3 = clampf ((smFine3.process (p (P_OSC_FINE2)) - 128.0f) / 127.0f, -1.0f, 1.0f);
         const float tune = clampf ((smTune.process (p (P_OSC1_TUNE)) - 128.0f) / 127.0f, -1.0f, 1.0f) * 2.0f;
-        const float k = calib().emphMax * std::pow (emph, 1.2f);
+        const float k = calib().emphMax * std::pow (emph, calib().emphCurve);
 
         // ---- slow analog drift (VCOs are temperature stabilised + auto tuned -> small)
         for (auto& o : osc)
@@ -538,7 +538,7 @@ void Engine::process (float* out, int numSamples)
         // ---- filter cutoff (log2 Hz) without audio-rate terms
         float cutOct = std::log2 (calib().cutoffBaseHz) + calib().cutoffSpanOct * cut
                        + kt * (glidePitch + octTr - calib().keytrackRef) / 12.0f
-                       + polarity * contour * fenv.out
+                       + (polarity > 0.0f ? contour * fenv.out : contour * (calib().invOffset - fenv.out))
                        + lfoOut * lfoFltDepth + wheelLfo * mwFil + atCut;
 
         const float pw1 = pulseWidthFor (w1), pw2 = pulseWidthFor (w2), pw3 = pulseWidthFor (w3);
@@ -591,7 +591,7 @@ void Engine::process (float* out, int numSamples)
             float fb = fbHP.process (vcaPrev) * fbAmt;
             fb = fb / (1.0f + std::fabs (fb));
             fb = fbLP.process (fb);
-            float mix = a1 * m1 + a2 * m2 + a3 * m3 + nz * mn + (a1 + a2 + a3) * kBleed + fb * 1.6f;
+            float mix = a1 * m1 + a2 * m2 + a3 * m3 + nz * mn + (a1 + a2 + a3) * kBleed + fb * 1.6f * calib().fbGain;
             mix *= calib().mixDrive;
 
             // ---- 24 dB ladder (TPT core, tanh input + per-stage soft saturation)

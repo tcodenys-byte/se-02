@@ -22,6 +22,7 @@ struct Calib
     // with the absolute cutoff anchored by "The Kicker" (filter self-oscillation ping, knob 67
     // ~ 60 Hz, sweeping from ~500 Hz). Mean band error 9.4 dB (first guess) -> 4.0 dB.
     // Round 3: 23 pairs, 3.50 dB (cutoff base nudged to keep the kick ping at ~70 Hz).
+    // Round 4: INVERT model fixed + less VCA drive; 25 pairs incl. all INVERT patches, 3.80 dB.
     float cutoffMinHz = 50.0f;     // floor of cutoff / self-oscillation (SOS)
     float cutoffBaseHz = 7.0f;     // cutoff at knob 0 at the keytrack reference note
     float cutoffSpanOct = 12.8f;   // octaves over the full knob (upper end is past audio; mid-knob is bright)
@@ -30,9 +31,12 @@ struct Calib
     float emphMax = 5.6f;          // ladder feedback at EMPHASIS 10 (strong, clean SOS)
     float bassComp = 0.8f;         // passband compensation (1 + bassComp * k)
     float outHpfHz = 35.0f;        // output coupling (2 x 1st order)
-    float mixDrive = 3.0f;         // mixer into the filter: the SE-02 is driven hard
-    float vcaDrive = 6.0f;         // post-filter (VCA) overdrive amount
+    float mixDrive = 1.5f;         // mixer into the filter
+    float vcaDrive = 3.0f;         // post-filter (VCA) overdrive; higher re-adds treble after the filter
     float decayScale = 1.0f;       // decay/release curve itself is fitted (see Engine.cpp)
+    float emphCurve = 1.2f;        // EMPHASIS knob law (k = emphMax * knob^emphCurve)
+    float fbGain = 1.0f;           // feedback loop return level
+    float invOffset = 0.6f;        // INVERT: cutoff + contour * (invOffset - env); 0 = plain subtraction
     float attackScale = 1.0f;
 };
 Calib& calib();

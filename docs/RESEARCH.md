@@ -114,3 +114,18 @@ and A-9 80's Invert 1 (heavy feedback + cross-mod, demo pitch ambiguous - still 
 * Refit: cutoff span 12.8 oct (mid-knob brighter), keytrack reference lowered to note 12 (low notes
   less dark), contour 10.5 oct. 3.44 dB best; 3.50 dB chosen with base 7 Hz so the kick's settled
   ping stays ~70 Hz (hardware 61 Hz) instead of drifting to 85 Hz.
+
+## Round 4: the INVERT switch and VCA overdrive (80's Invert 1)
+
+* Every reference patch with the filter envelope set to INVERT (A-84, B-17, A-9, C-1, C-35) was among
+  the worst matches. The engine subtracted the envelope from the cutoff (closing the filter below the
+  knob setting). The hardware instead sits *open* by part of the contour amount and the envelope pulls
+  it closed: cutoff + contour * (0.6 - env). C-1 Sweep Drone, previously written off as a hand sweep,
+  is actually this: its long decay slowly releases the inverted envelope, so the sound opens over
+  ~15 s with the patch untouched. It now matches within a few dB.
+* A-9 80's Invert 1 was still ~20 dB too bright above 1 kHz. Tracking it down: the waveform made no
+  difference, so the treble came from the 6x VCA overdrive re-adding harmonics after the filter. The
+  hardware's output stage is far cleaner. VCA drive 6 -> 3 and mixer drive 3 -> 1.5.
+* Same-patch check: A-84 HarmonicRipple and B-17 Greg Pluck 2 are the identical patch (fine tune
+  191 vs 190), so their two demos are two independent tests of the inverted envelope.
+* Result: 25 pairs (all INVERT patches now included), 3.80 dB mean; A-9 from ~12 dB to ~3.4 dB.
